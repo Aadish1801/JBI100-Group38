@@ -27,8 +27,8 @@ Interactive exploration of reported large-carnivore attacks on humans
 
 | file | what it does |
 |---|---|
-| `app.py` | layout (filters left, pages 1-6, charts) and the callbacks that link the charts |
-| `pages.py` | the six pages in story order: question, intro text and the charts on each page |
+| `app.py` | layout (filters left, pages 1-7, charts) and the callbacks that link the charts |
+| `pages.py` | the seven pages in story order: question, tasks (T1-T8), intro text and the charts on each page |
 | `views.py` | every chart (one function each, with a comment explaining its visual encoding) and what a click on it selects |
 | `compare.py` | the Compare tab: scenario controls, ready-made examples and the A-vs-B charts |
 | `investigate.py` | the Investigate tab: country-year table with context values and its charts |
@@ -45,13 +45,14 @@ findings: 86% of deaths happened in low and lower-middle income countries (paper
 cats; 88% of victims there were working (paper: 89%), while in high-income countries 53% were on a recreational
 trip (paper: 48% in "higher-income" countries, a grouping it does not define exactly); and the share of child victims is about the same in the poorest and the
 richest countries. The income class belongs to the country, not to the victim. Clicking a bar,
-dot, square, block or country selects those attacks and updates every chart on the page; changing page
-starts with a fresh selection. The filters on the left apply to all pages.
+dot, square, block or country adds it to the selection (clicking the same value again removes it), so clicks on
+different charts combine, e.g. species = tiger and activity = work. Every chart updates. The selection is kept
+across pages and cleared only with the "Clear selection" button. The filters on the left apply to all pages.
 
 The **Compare scenarios** tab builds scenario A (panel on the left) and B (panel on the right) from species, country, income class, attack scenario,
 activity and victim age (or starts from an example, e.g. leopards in India vs Iran). It shows how many attacks
 each scenario is based on (with a warning under 30 attacks), the fatal share with a 95% Wilson interval,
-both profiles on one radar, a bubble map, and for any attribute ("Compare by") the shares side by side and
+a profile (aligned 100% stacked bars for A and B per attribute, Unknown in light grey), a bubble map, and for any attribute ("Compare by") the shares side by side and
 their difference A − B. A difference is shown grey when its 95% interval includes 0. A is always blue, B pink.
 The Explore filters do not apply here; A and B are built from all attacks.
 

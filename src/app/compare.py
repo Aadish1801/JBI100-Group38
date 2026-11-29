@@ -7,9 +7,12 @@
 import math
 import plotly.express as px
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 from dash import html, dcc
-from data import df, NAMES, CATEGORY_ATTRS, FATAL, categories, wilson
-from views import _layout, _geo, _radar
+from data import (df, NAMES, CATEGORY_ATTRS, FATAL, UNKNOWN, SCENARIO_COLOURS, ACTIVITY_COLOURS, DAYTIME_COLOURS,
+                  categories, wilson)
+from views import _layout, _geo
+from pages import task_lines
 
 A, B = "#0072B2", "#CC79A7"
 
@@ -65,6 +68,7 @@ layout = html.Div(className="compare", children=[
     html.Div(className="main", children=[
         html.Div(className="page-head", children=[
             html.H2("Compare two scenarios"),
+            task_lines(["T2", "T7"]),
             html.P("Build scenario A (left) and B (right), or start from an example. "
                    "Every chart shows A in blue and B in pink."),
         ]),
@@ -125,9 +129,33 @@ def fatal_ci(a, b, attr):
     return fig
 
 
-# Radar (superposition): both profiles on the same axes, so the shapes can be compared directly.
-def fingerprint(a, b, attr):
-    return _radar([("A", a, A), ("B", b, B)])
+# Aligned stacked bars on a common 0–100% scale: position/length is read more accurately than the radial
+# axes of a radar, and Unknown stays visible. A and B rows are directly above each other
+# (superposition-like comparison); the exact differences are in the difference chart.
+PROFILE = ["activity_macro", "location_label", "daytime_label", "age_label", "party_label", "scenario_label", "outcome_label"]
+PROFILE_COLOURS = {"activity_macro": ACTIVITY_COLOURS, "scenario_label": SCENARIO_COLOURS, "daytime_label": DAYTIME_COLOURS}
+
+
+def profile_bars(a, b, attr):
+    fig = make_subplots(len(PROFILE), 1, shared_xaxes=True, vertical_spacing=0.035,
+                        subplot_titles=[NAMES[p] for p in PROFILE])
+    for row, p in enumerate(PROFILE, start=1):
+        cats = categories(df[p], p)  # "Unknown" comes last
+        colours = PROFILE_COLOURS.get(p, {})
+        for i, c in enumerate(cats):
+            colour = UNKNOWN if c == "Unknown" else colours.get(c, px.colors.qualitative.Set2[i % 8])
+            n = [(part[p] == c).sum() for part in (b, a)]
+            pct = [k / max(len(part), 1) * 100 for k, part in zip(n, (b, a))]
+            fig.add_trace(go.Bar(y=["B", "A"], x=pct, orientation="h", name=c, marker_color=colour, customdata=n,
+                                 showlegend=False, hovertemplate=c + ": %{x:.0f}% (n=%{customdata})<extra>%{y}</extra>"),
+                          row, 1)
+    fig.update_layout(barmode="stack")
+    fig.update_xaxes(range=[0, 100], ticksuffix="%", gridcolor="#EEE")
+    fig.update_yaxes(tickfont=dict(size=10))
+    fig.update_annotations(font_size=11, x=0, xanchor="left")
+    fig = _layout(fig, 560)
+    fig.update_layout(margin=dict(t=30))
+    return fig
 
 
 def _shares(part, attr):
@@ -203,7 +231,8 @@ def where(a, b, attr):
 
 CHARTS = [
     ("How deadly?", "Dot = % fatal, line = 95% confidence interval. Dotted line = all attacks.", fatal_ci, True),
-    ("Profile", "Each axis = % of attacks. The bigger the gap between shapes, the more A and B differ.", fingerprint, False),
+    ("Profile: what the attacks look like", "One bar per scenario for each attribute, 0-100% of its attacks. "
+     "Light grey = Unknown. Hover a segment for the category, % and n.", profile_bars, False),
     ("Where?", "Bubble size = number of attacks in that country.", where, False),
     ("Side by side: {by}", "% of A and % of B in each category. Change the attribute under 'Compare by'.", side_by_side, False),
     ("The difference: {by}", "A minus B, in percentage points. Grey = the difference could be chance.", difference, False),

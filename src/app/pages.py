@@ -1,10 +1,32 @@
-# The six Explore pages, in story order. Each page asks one question and shows 4-5 charts about it.
+# The seven Explore pages, in story order. Each page asks one question and shows 4-6 charts about it.
 # Every chart: (key in views.py, title, one-line "how to read", wide = spans the full width).
-# Own code.
+# "tasks" = the analysis tasks (TASKS below) the page supports; see reports/task_view_map.md.
+# Own code. Library used: Dash.
+
+from dash import html
+
+TASKS = {
+    "T1": "Explore which human activities and victim characteristics co-occur with which species and regions",
+    "T2": "Compare two user-defined groups of attacks (scenarios A vs B)",
+    "T3": "Investigate how the fatal share varies across species, activity, scenario and region",
+    "T4": "Explore associations between country context (income, forest, farmland, rural population, internet) and attacks",
+    "T5": "Discover seasonal and long-term temporal patterns",
+    "T6": "Locate where attacks happen",
+    "T7": "Judge how much evidence supports a pattern (n, unknowns, confidence intervals)",
+    "T8": "Look up individual cases",
+}
+
+
+def task_lines(keys):
+    """One small grey line per task, shown under a page title."""
+    return html.Div([html.Div(f"{k} – {TASKS[k]}") for k in keys],
+                    style={"fontSize": "12px", "color": "#777", "margin": "2px 0 8px"})
+
 
 PAGES = [
     {
         "title": "Who attacks, and why?",
+        "tasks": ["T1", "T3"],
         "intro": "12 species from 3 animal families. Every attack has a reason: was the animal hunting, "
                  "surprised, or defending its cubs? Click a bar or a matrix cell to select those attacks.",
         "charts": [
@@ -17,6 +39,7 @@ PAGES = [
     },
     {
         "title": "When does an attack turn deadly?",
+        "tasks": ["T3", "T7"],
         "intro": "About one in three reported attacks was fatal, but this changes a lot with the situation. "
                  "Click a dot or a country to see how the other charts change.",
         "charts": [
@@ -30,6 +53,7 @@ PAGES = [
     },
     {
         "title": "Where do attacks happen?",
+        "tasks": ["T6"],
         "intro": "Attacks are recorded in 37 countries, but very unevenly: India alone has more than half of the "
                  "records. Click a country to select it.",
         "charts": [
@@ -43,6 +67,7 @@ PAGES = [
     },
     {
         "title": "What were people doing?",
+        "tasks": ["T1"],
         "intro": "What a person was doing when the attack happened differs strongly between poorer and richer "
                  "countries. Click a coloured block, bar or cell to select.",
         "charts": [
@@ -55,6 +80,7 @@ PAGES = [
     },
     {
         "title": "Who are the victims?",
+        "tasks": ["T1", "T3"],
         "intro": "Most victims are adults, but children are the main victims of a few species. "
                  "Click a dot, bar or country to select.",
         "charts": [
@@ -67,6 +93,7 @@ PAGES = [
     },
     {
         "title": "When do attacks happen?",
+        "tasks": ["T5"],
         "intro": "Season, year and time of day. Click a month, a calendar cell or a year to select it.",
         "charts": [
             ("month_rose", "Which months?", "Petal length = % of attacks in that month. December sits next to January.", False),
@@ -77,6 +104,7 @@ PAGES = [
     },
     {
         "title": "Rich and poor countries",
+        "tasks": ["T4", "T3"],
         "intro": "Countries are grouped by the World Bank income class in 2010 (average income per person). "
                  "In poorer countries people are attacked while working, and most deaths happen there. "
                  "Click a bar, dot, line or country to select.",
