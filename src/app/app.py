@@ -2,16 +2,18 @@
 # Own code. Libraries used: Dash, Plotly, pandas.
 # Run from the project folder:  python src/app/app.py   then open http://127.0.0.1:8050
 #
-# Explore tab = six pages in story order (pages.py), each with 4-5 linked charts (views.py).
-# Clicking a chart selects attacks; all charts on the same page update. Changing page clears the selection.
+# Explore tab = seven pages in story order (pages.py), each with 4-6 linked charts (views.py).
+# Clicking a chart adds attribute = value to the selection (clicking the same value again removes it);
+# all charts update. The selection is kept when changing page and cleared only with "Clear selection".
 
 from dash import Dash, html, dcc, Input, Output, State, ALL, ctx, no_update
 from data import df, NAMES, CATEGORY_ATTRS, filter_data, selected_mask
-from pages import PAGES
+from pages import PAGES, task_lines
 import views
 import compare
 import investigate
 
+COUNTRY = df.groupby("country_iso3")["country_name"].first().to_dict()  # IND -> India, for the selection text
 FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;600&display=swap"
 app = Dash(__name__, title="Wild Encounters", external_stylesheets=[FONTS])
 
@@ -47,7 +49,7 @@ explore = html.Div(className="explore", children=[
         html.Div([html.Button([html.Span(str(i + 1), className="dot"), html.Span(p["title"])],
                               id={"type": "page", "i": i}, className="page-button") for i, p in enumerate(PAGES)],
                  className="page-buttons"),
-        html.Div(className="page-head", children=[html.H2(id="page-title"), html.P(id="page-intro"),
+        html.Div(className="page-head", children=[html.H2(id="page-title"), html.Div(id="page-tasks"), html.P(id="page-intro"),
                                                   html.P(id="page-summary", className="summary")]),
         html.Div(id="charts", className="charts"),
     ]),
@@ -71,32 +73,36 @@ app.layout = html.Div([
 ])
 
 
-# ---------- Page buttons: change page and start with a fresh selection ----------
-@app.callback(Output("page", "data"), Output("selection", "data", allow_duplicate=True),
-              Input({"type": "page", "i": ALL}, "n_clicks"), prevent_initial_call=True)
+# ---------- Page buttons: change page, keep the selection ----------
+@app.callback(Output("page", "data"), Input({"type": "page", "i": ALL}, "n_clicks"), prevent_initial_call=True)
 def pick_page(_):
     if not ctx.triggered[0]["value"]:
-        return no_update, no_update
-    return ctx.triggered_id["i"], {}
+        return no_update
+    return ctx.triggered_id["i"]
 
 
-# ---------- A click on any chart -> the selection of this page ----------
+# ---------- A click on any chart -> added to the selection (same value again = removed) ----------
 @app.callback(Output("selection", "data"),
               Input({"type": "chart", "key": ALL}, "clickData"), Input("clear", "n_clicks"),
-              State("m-rows", "value"), State("m-cols", "value"), prevent_initial_call=True)
-def select(_, __, rows, cols):
+              State("m-rows", "value"), State("m-cols", "value"), State("selection", "data"), prevent_initial_call=True)
+def select(_, __, rows, cols, current):
     if ctx.triggered_id == "clear":
         return {}
     value = ctx.triggered[0]["value"]
     if not value:
         return no_update
-    new = views.click_to_selection(ctx.triggered_id["key"], value["points"][0], rows, cols)
-    return new if new else no_update
+    clicked = views.click_to_selection(ctx.triggered_id["key"], value["points"][0], rows, cols)
+    if not clicked:
+        return no_update
+    current = current or {}
+    if all(current.get(a) == v for a, v in clicked.items()):  # clicked the same again -> remove it
+        return {a: v for a, v in current.items() if a not in clicked}
+    return {**current, **clicked}
 
 
 # ---------- Page + filters + selection -> all charts of the page ----------
 @app.callback(Output("charts", "children"), Output("page-title", "children"), Output("page-intro", "children"),
-              Output("page-summary", "children"), Output("selection-text", "children"),
+              Output("page-tasks", "children"), Output("page-summary", "children"), Output("selection-text", "children"),
               Output({"type": "page", "i": ALL}, "className"), Output("matrix-controls", "style"),
               Input("page", "data"), Input("f-species", "value"), Input("f-region", "value"), Input("f-years", "value"),
               Input("m-rows", "value"), Input("m-cols", "value"), Input("selection", "data"))
@@ -108,7 +114,11 @@ def render(page, species, regions, years, rows, cols, selection):
     cards = []
     for key, title, caption, wide in p["charts"]:
         make = getattr(views, key)
-        fig = make(d, selection, rows, cols) if key == "matrix" else make(d, selection)
+        try:
+            fig = make(d, selection, rows, cols) if key == "matrix" else make(d, selection)
+        except Exception as e:  # one chart failing should not break the whole page
+            print(f"chart {key} failed: {e!r}")
+            fig = views.empty_figure()
         cards.append(html.Div(className="card wide" if wide else "card", children=[
             html.H3(title), html.P(caption, className="caption"),
             dcc.Graph(id={"type": "chart", "key": key}, figure=fig, config={"displayModeBar": False}),
@@ -116,11 +126,14 @@ def render(page, species, regions, years, rows, cols, selection):
 
     n_sel = int(selected_mask(d, selection).sum())
     summary = f"{len(d):,} attacks after filters" + (f" · {n_sel:,} selected" if selection else "")
-    text = (", ".join(f"{NAMES.get(a, a)} = {v}" for a, v in selection.items()) if selection
+    if selection and n_sel == 0:
+        summary = "0 attacks match this selection - click a value again to remove it, or Clear selection"
+    shown = [("Country", COUNTRY.get(v, v)) if a == "country_iso3" else (NAMES.get(a, a), v) for a, v in selection.items()]
+    text = (", ".join(f"{a} = {v}" for a, v in shown) if selection
             else "Nothing selected. Click a bar, dot, square or country.")
     classes = ["page-button active" if i == page else "page-button" for i in range(len(PAGES))]
     has_matrix = any(c[0] == "matrix" for c in p["charts"])
-    return (cards, f"{page + 1}. {p['title']}", p["intro"], summary, text, classes,
+    return (cards, f"{page + 1}. {p['title']}", p["intro"], task_lines(p["tasks"]), summary, text, classes,
             {} if has_matrix else {"display": "none"})
 
 

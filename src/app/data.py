@@ -14,13 +14,16 @@ df["decade_label"] = (df["decade"].astype(str) + "s").replace("<NA>s", "Unknown 
 df["year_exact"] = df["year_start"].where(~df["year_is_range"]).astype("Int64").astype(str)
 df["month_name"] = df["month_num"].map({1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun", 7: "Jul",
                                         8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"}).fillna("Unknown")
+# Undocumented activity codes (all brown bear records from Bombieri et al. 2019): say so in the label.
+activity = df["activity"].astype(str)
+df["activity"] = activity.where(~activity.str.startswith("code "), "brown bear record (" + activity + ")")
 
 # Attributes the user can pick, with readable names.
 NAMES = {
     "species": "Species", "Family": "Animal family", "activity_macro": "Human activity (group)",
     "activity": "Human activity (detailed)", "scenario_label": "Attack scenario",
     "location_label": "Setting", "daytime_label": "Time of day", "season": "Season",
-    "age_label": "Victim age", "sex_label": "Victim sex", "party_label": "Victim party",
+    "age_label": "Victim age", "sex_label": "Victim sex (inferred)", "party_label": "Victim party",
     "outcome_label": "Outcome", "income_class_2010_label": "Country income class (2010)",
     "macro-area": "Region", "country_name": "Country", "decade_label": "Decade",
     "source_type": "Source type", "coord_precision": "Location precision",

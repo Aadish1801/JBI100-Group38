@@ -11,6 +11,7 @@ from plotly.subplots import make_subplots
 from dash import html, dcc
 from data import df, country_year, SELECT, FATAL, FATAL_SCALE, ORDER, INCOME_COLOURS
 from views import _layout, _geo
+from pages import task_lines
 
 INDICATORS = {
     "forest_area_pct": "Forest area (% of land)",
@@ -63,6 +64,7 @@ layout = html.Div(className="explore", children=[
     html.Div(className="main", children=[
         html.Div(className="page-head", children=[
             html.H2("Investigate country context"),
+            task_lines(["T4"]),
             html.P("Do attacks go together with how much forest, farmland or rural population a country has? "
                    "Each dot is one country in one year. Context values describe the whole country, "
                    "not the place of the attack, and a link here is not a cause."),

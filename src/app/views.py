@@ -22,6 +22,16 @@ def _layout(fig, height, legend=False):
     return fig
 
 
+def empty_figure(text="No attacks match this selection"):
+    """Blank chart with a grey message, used when there is nothing to show."""
+    fig = go.Figure()
+    fig.add_annotation(text=text, x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False,
+                       font=dict(size=13, color="#999"))
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return _layout(fig, 260)
+
+
 def _rgba(hex_colour, alpha):
     h = hex_colour.lstrip("#")
     return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
@@ -204,6 +214,8 @@ def waffle(d, selection):
 def fatal_dots(d, selection, attr, min_n=10):
     part = d[selected_mask(d, selection, ignore=[attr])]
     known = part[(part["outcome_label"] != "Unknown") & (part[attr] != "Unknown")]
+    if known.empty:
+        return empty_figure()
     g = known.groupby(attr)["outcome_label"].agg(k=lambda s: (s == "fatal").sum(), n="size").reset_index()
     g = g[g["n"] >= min_n].copy()
     g["p"] = g["k"] / g["n"]
@@ -245,6 +257,8 @@ def fatal_daytime(d, selection):
 def fatal_map(d, selection):
     part = d[selected_mask(d, selection, ignore=["country_iso3"])]
     known = part[part["outcome_label"] != "Unknown"]
+    if known.empty:
+        return empty_figure()
     g = known.groupby("country_iso3")["outcome_label"].agg(k=lambda s: (s == "fatal").sum(), n="size")
     g["p"] = g["k"] / g["n"]
     names = _country_names(d)
@@ -654,6 +668,8 @@ def income_map(d, selection):
 def child_income(d, selection):
     part = d[selected_mask(d, selection, ignore=[INCOME])]
     known = part[part["age_label"] != "Unknown"]
+    if known.empty:
+        return empty_figure()
     g = known.groupby(INCOME)["age_label"].agg(k=lambda s: (s == "child").sum(), n="size").reindex(INCOMES, fill_value=0)
     p = g["k"] / g["n"].where(g["n"] > 0)
     ci = [wilson(k, n) for k, n in zip(g["k"], g["n"])]
